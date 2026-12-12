@@ -1,719 +1,2209 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>360 Image Viewer - Urban Decoders</title>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            background-color: #121212;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            justify-content: center;
-            align-items: center;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0B0E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PANO·RIG 360° — Vertical Gyroscopic Panoramic Viewer & Recorder</title>
 
-        /* Main App Container (Forzado a proporción estricta 16:9) */
-        #app-container {
-            width: 90vw;
-            max-width: 1280px;
-            aspect-ratio: 16 / 9;
-            height: auto;
-            max-height: 90vh;
-            background-color: #161616;
-            border-radius: 28px;
-            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            border: 2px solid #2a2a2a;
-            position: relative;
-        }
+  <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-        /* Top Bar for Controls / Info */
-        #top-bar {
-            height: 44px;
-            background-color: #1a1a1a;
-            border-bottom: 1px solid #2a2a2a;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            color: #ccc;
-            font-size: 13px;
-        }
-        
-        .brand-tag {
-            font-weight: 600;
-            color: #00d2ff;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .brand-tag:hover {
-            text-decoration: underline;
-        }
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
-        .viewer-actions {
-            display: flex;
-            gap: 10px;
-        }
+  <style>
+    :root {
+      --bg-obsidian: #0A0B0E;
+      --hud-glass: rgba(18, 20, 26, 0.76);
+      --hud-elevated: rgba(28, 31, 40, 0.88);
+      --text-primary: #F4F6F8;
+      --text-secondary: #9BA3B0;
+      --text-muted: #5E6673;
+      --accent-amber: #F5A623;
+      --accent-rec: #FF2A4B;
+      --accent-gyro: #00E5FF;
+      --accent-ok: #10B981;
+      --border-hairline: rgba(255, 255, 255, 0.12);
+    }
 
-        .action-btn {
-            background: #262626;
-            border: 1px solid #3a3a3a;
-            color: #e0e0e0;
-            padding: 4px 10px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 12px;
-            transition: all 0.2s;
-        }
-        .action-btn:hover {
-            background: #333;
-            color: #fff;
-            border-color: #00d2ff;
-        }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
-        /* Main Workspace Layout */
-        #workspace {
-            flex: 1;
-            display: flex;
-            position: relative;
-            overflow: hidden;
-            padding: 8px;
-            gap: 8px;
-            background-color: #121212;
-        }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: none;
+    }
 
-        /* Vertical Gallery Strip on the Left */
-        #gallery {
-            width: 85px;
-            background-color: #1a1a1a;
-            border-radius: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            overflow-y: auto;
-            overflow-x: hidden;
-            padding: 10px 4px;
-            gap: 8px;
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
-            z-index: 10;
-            border: 1px solid #2a2a2a;
-        }
-        #gallery::-webkit-scrollbar {
-            width: 4px;
-        }
-        #gallery::-webkit-scrollbar-thumb {
-            background: #444; 
-            border-radius: 2px;
-        }
+    .font-display {
+      font-family: 'Space Grotesk', sans-serif;
+    }
 
-        /* Upload Button inside Left Panel */
-        .dropzone-btn {
-            width: 65px;
-            height: 55px;
-            border-radius: 12px;
-            border: 2px dashed #555;
-            background-color: #222;
-            color: #ccc;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
-            text-align: center;
-            flex-shrink: 0;
-        }
-        .dropzone-btn:hover {
-            background-color: #2a2a2a;
-            border-color: #00d2ff;
-            color: #fff;
-        }
-        .dropzone-icon {
-            font-size: 16px;
-        }
-        .dropzone-label {
-            font-size: 8px;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-        #fileInput {
-            display: none;
-        }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
 
-        /* Thumbnail Styles */
-        .thumb {
-            width: 65px;
-            height: 65px;
-            min-height: 65px;
-            object-fit: cover;
-            border-radius: 8px;
-            cursor: pointer;
-            opacity: 0.6;
-            transition: all 0.2s ease;
-            border: 2px solid transparent;
-            background-color: #000;
-            flex-shrink: 0;
-        }
-        .thumb:hover {
-            opacity: 1;
-            transform: scale(1.03);
-        }
-        .thumb.active {
-            opacity: 1;
-            border-color: #00d2ff;
-            box-shadow: 0 0 8px #00d2ff;
-        }
+    .hud-glass {
+      background: var(--hud-glass);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
 
-        /* The 360 Viewer Area */
-        #viewer-container {
-            flex: 1;
-            position: relative;
-            cursor: grab;
-            background: linear-gradient(135deg, #1e4a73, #121212); 
-            border-radius: 20px;
-            overflow: hidden;
-            border: 1px solid #2a2a2a;
-            box-shadow: inset 0 0 15px rgba(0,0,0,0.4);
-        }
-        #viewer-container:active {
-            cursor: grabbing;
-        }
+    .hud-elevated {
+      background: var(--hud-elevated);
+      backdrop-filter: blur(24px) saturate(190%);
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
 
-        /* Floating Glassmorphism Action Buttons (Top-Right of Viewer) */
-        #viewer-floating-tools {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            display: flex;
-            gap: 8px;
-            z-index: 20;
-        }
+    /* Viewport Canvas Framing */
+    #stage-container {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #141720 0%, #07080A 100%);
+      overflow: hidden;
+      z-index: 1;
+    }
 
-        .float-tool-btn {
-            background: rgba(20, 20, 20, 0.65);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            color: #e0e0e0;
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 15px;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            position: relative;
-        }
+    #canvas-frame {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 25px 60px rgba(0, 0, 0, 0.85);
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+      overflow: hidden;
+      background: #000;
+    }
 
-        .float-tool-btn:hover {
-            background: rgba(40, 40, 40, 0.85);
-            border-color: #00d2ff;
-            color: #ffffff;
-            transform: translateY(-2px);
-        }
+    #canvas-frame.recording-active {
+      box-shadow: 0 0 0 2px #FF2A4B, 0 0 28px rgba(255, 42, 75, 0.45), 0 25px 60px rgba(0, 0, 0, 0.85);
+    }
 
-        /* Custom Tooltip */
-        .float-tool-btn::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            bottom: -32px;
-            right: 0;
-            background: rgba(0, 0, 0, 0.85);
-            color: #fff;
-            padding: 4px 8px;
-            font-size: 11px;
-            border-radius: 4px;
-            white-space: nowrap;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s ease;
-            border: 1px solid #333;
-        }
+    #gl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
 
-        .float-tool-btn:hover::after {
-            opacity: 1;
-        }
+    #gl-canvas:active {
+      cursor: grabbing;
+    }
 
-        /* Toast notification feedback */
-        #toast-notification {
-            position: absolute;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(20px);
-            background: rgba(0, 210, 255, 0.9);
-            color: #000;
-            font-weight: 600;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 12px;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-            opacity: 0;
-            pointer-events: none;
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            z-index: 30;
-        }
-        #toast-notification.show {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
-        }
+    /* Recording Shutter Button */
+    .shutter-outer {
+      width: 66px;
+      height: 66px;
+      border-radius: 9999px;
+      border: 3px solid rgba(255, 255, 255, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px;
+      background: rgba(10, 11, 14, 0.45);
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
 
-        /* Loading Overlay */
-        #loader {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            font-size: 0.95rem;
-            font-weight: 500;
-            pointer-events: none;
-            display: none;
-            background: rgba(0,0,0,0.7);
-            padding: 8px 16px;
-            border-radius: 20px;
-            border: 1px solid #444;
-            backdrop-filter: blur(4px);
-            z-index: 5;
-        }
-        
-        /* Empty State Helper Text */
-        #empty-state-msg {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            text-align: center;
-            width: 85%;
-            pointer-events: none; 
-            user-select: none;
-            z-index: 2;
-        }
+    .shutter-outer:active {
+      transform: scale(0.93);
+    }
 
-        /* Title Link Styling */
-        .main-title {
-            font-size: 1.4rem;
-            font-weight: bold;
-            margin-bottom: 6px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
-            display: block;
-            text-decoration: none;
-            color: white;
-            pointer-events: auto;
-            cursor: pointer;
-            transition: transform 0.2s ease, opacity 0.2s;
-        }
-        .main-title:hover {
-            transform: scale(1.05);
-            opacity: 0.9;
-        }
+    .shutter-outer.is-recording {
+      border-color: #FF2A4B;
+      box-shadow: 0 0 22px rgba(255, 42, 75, 0.55);
+    }
 
-        .sub-title {
-            font-size: 0.9rem;
-            font-weight: normal;
-            margin-bottom: 6px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
-            color: #e0e0e0;
-        }
+    .shutter-inner {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      background: linear-gradient(145deg, #FF3B5C 0%, #E01135 100%);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 10px rgba(255, 42, 75, 0.5);
+    }
 
-        .instruction {
-            font-size: 0.75rem;
-            font-weight: normal;
-            opacity: 0.8;
-            text-shadow: 0 1px 5px rgba(0,0,0,0.5);
-        }
+    .shutter-outer.is-recording .shutter-inner {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: #FF2A4B;
+    }
 
-        /* Footer Copyright */
-        #footer {
-            background-color: transparent;
-            color: #777;
-            text-align: center;
-            margin-top: 8px;
-            font-size: 11px;
-            letter-spacing: 1px;
-        }
-    </style>
+    @keyframes pulse-rec {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.88); }
+    }
+
+    .rec-dot-pulse {
+      animation: pulse-rec 1.15s infinite ease-in-out;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].rig-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"].rig-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      border: 2px solid #0A0B0E;
+      box-shadow: 0 0 10px rgba(245, 166, 35, 0.6);
+      cursor: pointer;
+    }
+
+    /* Shutter flash overlay */
+    #shutter-flash {
+      pointer-events: none;
+      transition: opacity 260ms ease-out;
+    }
+
+    /* Safe area spacing for modern smartphones */
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+    }
+  </style>
 </head>
 <body>
 
-    <div id="app-container">
-        <!-- Top bar with info & quick actions -->
-        <div id="top-bar">
-            <a href="https://www.youtube.com/@Urban_Decoders" target="_blank" class="brand-tag">
-                <span>🌐</span> Urban Decoders 360
-            </a>
-            <div class="viewer-actions">
-                <button class="action-btn" id="btn-reset" title="Restaurar vista inicial">Centrar Vista</button>
-                <button class="action-btn" id="btn-demo" title="Cargar panorámica de ejemplo">Cargar Demo</button>
-            </div>
+  <!-- Hidden File Input for Panoramic Image Selection (Mobile Gallery & Desktop Browser) -->
+  <input
+    id="pano-file-input"
+    type="file"
+    accept="image/jpeg,image/jpg,image/png,image/webp,image/*"
+    class="hidden"
+  />
+
+  <!-- Screen Flash for Screenshot Capture -->
+  <div id="shutter-flash" class="fixed inset-0 bg-white opacity-0 z-50"></div>
+
+  <!-- Toast Notification Banner -->
+  <div
+    id="toast-banner"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 -translate-y-2"
+  >
+    <div class="hud-elevated px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-medium text-white shadow-2xl border border-white/15 whitespace-nowrap">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="toast-message">Ready</span>
+    </div>
+  </div>
+
+  <!-- WebGL Viewport Container -->
+  <div id="stage-container">
+    <div id="canvas-frame">
+      <canvas id="gl-canvas"></canvas>
+
+      <!-- Non-recorded Optical Reticle & Framing Guides Overlay -->
+      <div id="optical-guides" class="pointer-events-none absolute inset-0 overflow-hidden">
+        <!-- Corner Frame Ticks -->
+        <div class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-white/35 rounded-tl-xs"></div>
+        <div class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-white/35 rounded-tr-xs"></div>
+        <div class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-white/35 rounded-bl-xs"></div>
+        <div class="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-white/35 rounded-br-xs"></div>
+
+        <!-- Subtle Center Horizon Reticle -->
+        <div class="absolute inset-0 flex items-center justify-center">
+          <div id="horizon-indicator" class="relative w-12 h-12 flex items-center justify-center transition-transform duration-75">
+            <div class="w-5 h-[1px] bg-white/30"></div>
+            <div class="w-1.5 h-1.5 rounded-full border border-amber-400/70 mx-1"></div>
+            <div class="w-5 h-[1px] bg-white/30"></div>
+          </div>
         </div>
 
-        <div id="workspace">
-            <!-- Left Vertical Gallery Panel -->
-            <div id="gallery">
-                <label for="fileInput" class="dropzone-btn" title="Subir Imágenes 360">
-                    <span class="dropzone-icon">📂</span>
-                    <span class="dropzone-label">Subir</span>
-                </label>
-                <input type="file" id="fileInput" accept="image/*" multiple>
-                <!-- Thumbnails will be injected here -->
-            </div>
-
-            <!-- Independent Rounded Viewer Area -->
-            <div id="viewer-container">
-                <!-- Floating Glassmorphic Quick Tools -->
-                <div id="viewer-floating-tools">
-                    <button class="float-tool-btn" id="btn-download" data-tooltip="Guardar Frame (960x540)">
-                        💾
-                    </button>
-                    <button class="float-tool-btn" id="btn-copy" data-tooltip="Copiar al Portapapeles">
-                        📋
-                    </button>
-                </div>
-
-                <!-- Toast notification element -->
-                <div id="toast-notification">¡Frame copiado al portapapeles!</div>
-
-                <div id="empty-state-msg">
-                    <a href="https://www.youtube.com/@Urban_Decoders" target="_blank" class="main-title">URBAN DECODERS</a>
-                    <div class="sub-title">AI 360 Image Viewer</div>
-                    <div class="instruction">Arrastra o sube tus imágenes panorámicas para comenzar</div>
-                </div>
-                <div id="loader">Cargando textura 360...</div>
-            </div>
+        <!-- Aspect Ratio & Resolution Watermark Badge (Non-recorded DOM overlay) -->
+        <div class="absolute top-3.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded bg-black/45 backdrop-blur-md border border-white/10 text-[10px] font-mono-tech uppercase tracking-wider text-white/75 flex items-center gap-2">
+          <span id="frame-aspect-label" class="text-amber-400 font-semibold">9:16 VERTICAL</span>
+          <span class="text-white/30">|</span>
+          <span id="frame-res-label">1080×1920</span>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP TELEMETRY & SENSOR STATUS BAR -->
+  <header class="fixed top-0 inset-x-0 z-30 safe-top px-3 pointer-events-none">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <!-- Brand + Active Sensor Pill -->
+      <div class="hud-glass rounded-full px-3 py-1.5 flex items-center gap-2.5 pointer-events-auto">
+        <div class="flex items-center gap-1.5">
+          <span id="sensor-led" class="w-2 h-2 rounded-full bg-slate-400 transition-colors"></span>
+          <span class="font-display font-bold text-xs tracking-wider uppercase text-white">PANO·360</span>
+        </div>
+        <span class="text-white/20 text-xs">|</span>
+        <span id="sensor-status-text" class="font-mono-tech text-[11px] text-slate-300">TOUCH MODE</span>
+      </div>
+
+      <!-- Live Recording Timer Pill (Visible during recording) -->
+      <div
+        id="rec-timer-pill"
+        class="hidden hud-glass rounded-full px-3.5 py-1.5 items-center gap-2 border border-rose-500/50 bg-rose-950/60 pointer-events-auto"
+      >
+        <span class="w-2.5 h-2.5 rounded-full bg-[#FF2A4B] rec-dot-pulse"></span>
+        <span class="font-mono-tech text-xs font-bold tracking-wider text-white" id="rec-timer-text">REC 00:00.0</span>
+      </div>
+
+      <!-- Telemetry Readout + Optics Settings Toggle -->
+      <div class="hud-glass rounded-full px-3 py-1.5 flex items-center gap-2.5 pointer-events-auto">
+        <div class="font-mono-tech text-[11px] text-slate-200 hidden sm:flex items-center gap-2">
+          <span id="telemetry-angles">YAW 000° · PIT +00°</span>
+          <span class="text-white/20">|</span>
+        </div>
+        <span id="telemetry-fov" class="font-mono-tech text-[11px] text-amber-400 font-semibold">FOV 115°</span>
+        <button
+          id="btn-optics-drawer"
+          type="button"
+          title="Optical & Texture Settings"
+          class="ml-0.5 p-1 rounded-full hover:bg-white/10 active:scale-95 transition text-slate-200"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
     </div>
 
-    <div id="footer">
-        &copy; Urban Decoders 2026 • 16:9 Panorama Experience
+    <!-- Compact Secondary Telemetry Bar for Mobile Screens -->
+    <div class="max-w-lg mx-auto mt-1.5 flex items-center justify-between px-1 pointer-events-none">
+      <div class="hud-glass rounded-full px-2.5 py-0.5 font-mono-tech text-[10px] text-slate-300 flex items-center gap-2 pointer-events-auto">
+        <span id="mobile-angles-readout">YAW 000.0° · PITCH +00.0°</span>
+      </div>
+      <div class="hud-glass rounded-full px-2.5 py-0.5 font-mono-tech text-[10px] text-slate-300 flex items-center gap-1.5 pointer-events-auto">
+        <span class="text-emerald-400">●</span>
+        <span id="tex-info-badge">TEX: 4096×2048</span>
+      </div>
     </div>
+  </header>
 
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-            }
+  <!-- COLLAPSIBLE OPTICS, FOV & DIAGNOSTICS DRAWER -->
+  <div
+    id="optics-popover"
+    class="fixed top-24 inset-x-3 z-40 max-w-md mx-auto hidden"
+  >
+    <div class="hud-elevated rounded-2xl p-4 space-y-3.5 text-xs">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+        <div>
+          <h3 class="font-display font-bold text-sm uppercase tracking-wider text-white">Optical & GPU Pipeline</h3>
+          <p class="text-[11px] text-slate-400">Direct WebGL Spherical Projection · Un-mirrored UV</p>
+        </div>
+        <button id="btn-close-optics" type="button" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300">
+          ✕
+        </button>
+      </div>
+
+      <!-- Field of View Control -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">Camera Field of View (FOV)</span>
+          <div class="flex items-center gap-2">
+            <span id="fov-slider-val" class="font-mono-tech text-amber-400 font-semibold">115°</span>
+            <button id="btn-reset-fov" type="button" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[10px] font-mono-tech text-slate-200">
+              Reset 115°
+            </button>
+          </div>
+        </div>
+        <input
+          id="fov-slider"
+          type="range"
+          min="65"
+          max="130"
+          step="1"
+          value="115"
+          class="rig-slider w-full"
+        />
+        <div class="flex justify-between text-[10px] font-mono-tech text-slate-400">
+          <span>65° Telephoto</span>
+          <span>100° Wide</span>
+          <span>115° Default</span>
+          <span>130° Ultra</span>
+        </div>
+      </div>
+
+      <!-- Built-In Reference Panorama Presets (Instant Switch without Refresh) -->
+      <div class="space-y-1.5 pt-1 border-t border-white/10">
+        <span class="text-slate-300 font-medium block">Built-in 360° Reference Scenes (Orientation Verified)</span>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            data-preset="studio"
+            class="preset-scene-btn px-2.5 py-2 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-medium text-[11px] text-center transition"
+          >
+            Compass Grid
+          </button>
+          <button
+            type="button"
+            data-preset="alpine"
+            class="preset-scene-btn px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-medium text-[11px] text-center transition"
+          >
+            Alpine Twilight
+          </button>
+          <button
+            type="button"
+            data-preset="cyber"
+            class="preset-scene-btn px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-medium text-[11px] text-center transition"
+          >
+            Neon Atrium
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop / Sensorless Virtual Gyro Motion Generator -->
+      <div class="flex items-center justify-between pt-1 border-t border-white/10">
+        <div>
+          <span class="text-slate-200 font-medium block">Virtual Gyro Sweep (Desktop Test)</span>
+          <span class="text-[10px] text-slate-400">Simulates natural handheld smartphone motion</span>
+        </div>
+        <button
+          id="btn-sim-gyro"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-mono-tech text-[11px] font-semibold"
+        >
+          OFF
+        </button>
+      </div>
+
+      <!-- Reticle Guide Toggle -->
+      <div class="flex items-center justify-between pt-1 border-t border-white/10">
+        <span class="text-slate-200 font-medium">Optical Reticle Overlay</span>
+        <button
+          id="btn-toggle-guides"
+          type="button"
+          class="px-3 py-1 rounded-lg bg-white/10 text-slate-200 font-mono-tech text-[11px]"
+        >
+          VISIBLE
+        </button>
+      </div>
+
+      <!-- Hardware GPU Diagnostics -->
+      <div class="rounded-xl bg-black/50 p-2.5 border border-white/10 font-mono-tech text-[10px] text-slate-300 space-y-1">
+        <div class="flex justify-between">
+          <span class="text-slate-400">GPU MAX_TEXTURE_SIZE:</span>
+          <span id="diag-max-tex" class="text-emerald-400">Detecting...</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">LOADED IMAGE RES:</span>
+          <span id="diag-src-res" class="text-white">4096 × 2048</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">GPU TEXTURE RES:</span>
+          <span id="diag-gpu-res" class="text-amber-300">4096 × 2048 (1:1 Native)</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">VIDEO ENCODER MIME:</span>
+          <span id="diag-mime" class="text-cyan-300">Detecting...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ERGONOMIC THUMB-ZONE CAMERA RIG DOCK -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 safe-bottom px-3 pointer-events-none">
+    <div class="max-w-lg mx-auto flex flex-col gap-2">
+
+      <!-- Row 1: Aspect Ratio Selector Pill + Current File Indicator -->
+      <div class="flex items-center justify-between gap-2 pointer-events-auto">
+        <!-- Segmented Aspect Ratio Selector -->
+        <div
+          id="aspect-selector-group"
+          class="hud-glass rounded-full p-1 flex items-center gap-1"
+          role="group"
+          aria-label="Output Video Aspect Ratio"
+        >
+          <button
+            type="button"
+            data-aspect="9:16"
+            class="aspect-btn px-3 py-1 rounded-full font-mono-tech text-xs font-semibold transition bg-amber-400 text-slate-950 shadow-sm"
+          >
+            9:16 <span class="hidden xs:inline text-[10px] opacity-80">VERT</span>
+          </button>
+          <button
+            type="button"
+            data-aspect="4:5"
+            class="aspect-btn px-3 py-1 rounded-full font-mono-tech text-xs font-semibold transition text-slate-300 hover:text-white"
+          >
+            4:5 <span class="hidden xs:inline text-[10px] opacity-75">PORT</span>
+          </button>
+          <button
+            type="button"
+            data-aspect="16:9"
+            class="aspect-btn px-3 py-1 rounded-full font-mono-tech text-xs font-semibold transition text-slate-300 hover:text-white"
+          >
+            16:9 <span class="hidden xs:inline text-[10px] opacity-75">WIDE</span>
+          </button>
+        </div>
+
+        <!-- Quick Calibrate Horizon Pill -->
+        <button
+          id="btn-calibrate"
+          type="button"
+          class="hud-glass rounded-full px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-100 hover:bg-white/10 active:scale-95 transition"
+          title="Recenter current smartphone direction to 0° forward"
+        >
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path stroke-linecap="round" d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+          </svg>
+          <span>Calibrate</span>
+        </button>
+      </div>
+
+      <!-- Row 2: Main Tactile Camera Control Deck -->
+      <div class="hud-glass rounded-3xl px-3.5 py-2.5 flex items-center justify-between gap-2 pointer-events-auto">
+        <!-- Left Actions: Load Panorama + Gyro Toggle -->
+        <div class="flex items-center gap-2">
+          <!-- Load Panoramic Image Button -->
+          <button
+            id="btn-load-image"
+            type="button"
+            class="flex flex-col items-center justify-center w-14 h-13 rounded-2xl bg-white/8 hover:bg-white/14 active:scale-95 border border-white/10 transition text-slate-100"
+            title="Select panoramic image (JPG, PNG, WebP)"
+          >
+            <svg class="w-5 h-5 text-amber-400 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span class="text-[10px] font-medium tracking-tight">Load 360°</span>
+          </button>
+
+          <!-- Activate Gyroscope Button -->
+          <button
+            id="btn-gyro-toggle"
+            type="button"
+            class="flex flex-col items-center justify-center w-14 h-13 rounded-2xl bg-white/8 hover:bg-white/14 active:scale-95 border border-white/10 transition text-slate-100"
+            title="Activate natural smartphone gyroscope viewing"
+          >
+            <svg id="gyro-icon" class="w-5 h-5 text-slate-300 mb-0.5 transition-colors" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c4.97 0 9 4.03 9 9s-4.03 9-9 9-9-4.03-9-9 4.03-9 9-9z" />
+              <ellipse cx="12" cy="12" rx="9" ry="3.8" />
+              <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+            </svg>
+            <span id="gyro-btn-label" class="text-[10px] font-medium tracking-tight">Gyro Off</span>
+          </button>
+        </div>
+
+        <!-- Center Primary Action: START / STOP RECORDING Shutter -->
+        <div class="flex flex-col items-center">
+          <button
+            id="btn-record-shutter"
+            type="button"
+            class="shutter-outer"
+            aria-label="Start or Stop Panoramic Video Recording"
+          >
+            <div class="shutter-inner"></div>
+          </button>
+          <span id="shutter-caption" class="mt-1 font-mono-tech text-[10px] uppercase tracking-wider text-slate-300 font-semibold">
+            START REC
+          </span>
+        </div>
+
+        <!-- Right Actions: Screenshot Capture + Last Video Preview -->
+        <div class="flex items-center gap-2">
+          <!-- Screenshot Button -->
+          <button
+            id="btn-screenshot"
+            type="button"
+            class="flex flex-col items-center justify-center w-14 h-13 rounded-2xl bg-white/8 hover:bg-white/14 active:scale-95 border border-white/10 transition text-slate-100"
+            title="Capture High-Resolution Screenshot"
+          >
+            <svg class="w-5 h-5 text-slate-200 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
+            <span class="text-[10px] font-medium tracking-tight">Snap Still</span>
+          </button>
+
+          <!-- Open Last Recorded Video Button -->
+          <button
+            id="btn-open-last-video"
+            type="button"
+            disabled
+            class="flex flex-col items-center justify-center w-14 h-13 rounded-2xl bg-white/5 border border-white/10 transition text-slate-500 disabled:opacity-45 disabled:pointer-events-none"
+            title="Preview & Download Last Recorded Video"
+          >
+            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="text-[10px] font-medium tracking-tight">Clip</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- VIDEO PREVIEW & EXPORT MODAL SHEET -->
+  <div
+    id="video-export-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+  >
+    <div class="hud-elevated w-full max-w-md rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5 max-h-[92vh]">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h2 class="font-display font-bold text-base uppercase tracking-wider text-white">
+              Recorded 360° Gyro Sequence
+            </h2>
+          </div>
+          <p id="video-meta-subtitle" class="font-mono-tech text-[11px] text-slate-400 mt-0.5">
+            9:16 VERTICAL · 1080×1920 · WEBM
+          </p>
+        </div>
+        <button
+          id="btn-close-video-modal"
+          type="button"
+          class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Playable Recorded Video Preview Container -->
+      <div class="relative w-full bg-black/90 rounded-2xl overflow-hidden border border-white/15 flex items-center justify-center max-h-[54vh]">
+        <video
+          id="recorded-video-preview"
+          controls
+          playsinline
+          loop
+          class="max-h-[52vh] w-auto max-w-full object-contain"
+        ></video>
+      </div>
+
+      <!-- Export Actions -->
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button
+          id="btn-download-video"
+          type="button"
+          class="flex-1 py-3 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-98 text-slate-950 font-display font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>DOWNLOAD VIDEO</span>
+        </button>
+
+        <button
+          id="btn-share-video"
+          type="button"
+          class="hidden py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-semibold text-xs uppercase tracking-wider items-center justify-center gap-1.5 transition"
+        >
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span>Share / Save</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREENSHOT PREVIEW, CLIPBOARD COPY & DOWNLOAD MODAL -->
+  <div
+    id="screenshot-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+  >
+    <div class="hud-elevated w-full max-w-md rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5 max-h-[92vh]">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h2 class="font-display font-bold text-base uppercase tracking-wider text-white">
+            Captured Panoramic Still
+          </h2>
+          <p id="screenshot-meta-subtitle" class="font-mono-tech text-[11px] text-slate-400 mt-0.5">
+            PNG · FULL VIEWPORT RESOLUTION
+          </p>
+        </div>
+        <button
+          id="btn-close-screenshot-modal"
+          type="button"
+          class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="relative w-full bg-black/90 rounded-2xl overflow-hidden border border-white/15 flex items-center justify-center max-h-[52vh]">
+        <img
+          id="screenshot-preview-img"
+          alt="Captured panoramic view"
+          class="max-h-[50vh] w-auto max-w-full object-contain"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          id="btn-copy-screenshot"
+          type="button"
+          class="py-3 px-3 rounded-2xl bg-white/12 hover:bg-white/18 active:scale-98 border border-white/15 text-white font-display font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition"
+        >
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+          </svg>
+          <span id="copy-screenshot-label">Copy Image</span>
+        </button>
+
+        <button
+          id="btn-download-screenshot"
+          type="button"
+          class="py-3 px-3 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-98 text-slate-950 font-display font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SELF-CONTAINED APPLICATION & DIRECT WEBGL ENGINE -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. APPLICATION STATE & CONFIGURATION
+      // =========================================================================
+      const ASPECT_CONFIGS = {
+        '9:16': { label: '9:16 VERTICAL', width: 1080, height: 1920, ratio: 9 / 16 },
+        '4:5':  { label: '4:5 PORTRAIT',  width: 1080, height: 1350, ratio: 4 / 5 },
+        '16:9': { label: '16:9 WIDESCREEN', width: 1920, height: 1080, ratio: 16 / 9 }
+      };
+
+      const state = {
+        aspectKey: '9:16',
+        fovDeg: 115, // Default 115° per specification
+        maxGpuTextureSize: 4096,
+        sourceImageWidth: 4096,
+        sourceImageHeight: 2048,
+        gpuTextureWidth: 4096,
+        gpuTextureHeight: 2048,
+        currentImageName: 'compass_studio_360.jpg',
+
+        // Camera Orientation State
+        // Manual / touch yaw & pitch in radians (used when gyro is off or as fine offset)
+        yaw: 0,       // 0 = looking at center of panorama (u = 0.5, -Z)
+        pitch: 0,     // 0 = horizon, positive = looking up (+Y), negative = looking down (-Y)
+        roll: 0,
+
+        // Hardware Gyroscope State
+        gyroActive: false,
+        gyroAvailable: false,
+        gyroPermissionGranted: false,
+        simGyroActive: false,
+        simStartTime: 0,
+
+        // Raw device orientation angles (degrees)
+        rawAlpha: 0,
+        rawBeta: 90,
+        rawGamma: 0,
+        hasReceivedSensorPacket: false,
+
+        // Quaternions for smooth gimbal-free orientation
+        deviceQuat: [0, 0, 0, 1],      // Target quaternion from sensor
+        smoothedQuat: [0, 0, 0, 1],    // Interpolated quaternion for jitter-free rendering
+        calibYawOffsetRad: 0,          // Calibration azimuth offset around world Y axis
+        calibPitchOffsetRad: 0,        // Optional horizon pitch trim
+
+        // Touch / Pointer Drag State
+        isPointerDown: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+
+        // Recording State
+        isRecording: false,
+        mediaRecorder: null,
+        recordedChunks: [],
+        recordingStartTime: 0,
+        recordingTimerInterval: null,
+        negotiatedMimeType: '',
+        lastVideoBlob: null,
+        lastVideoUrl: null,
+        lastVideoFilename: '',
+
+        // Screenshot State
+        lastScreenshotBlob: null,
+        lastScreenshotUrl: null,
+
+        // WebGL Resources
+        gl: null,
+        program: null,
+        panoTexture: null,
+        indexCount: 0,
+        uViewProjMatrixLoc: null,
+        uSamplerLoc: null,
+        currentObjectUrl: null
+      };
+
+      // =========================================================================
+      // 2. DOM ELEMENT REFERENCES
+      // =========================================================================
+      const dom = {
+        fileInput: document.getElementById('pano-file-input'),
+        stageContainer: document.getElementById('stage-container'),
+        canvasFrame: document.getElementById('canvas-frame'),
+        canvas: document.getElementById('gl-canvas'),
+        opticalGuides: document.getElementById('optical-guides'),
+        horizonIndicator: document.getElementById('horizon-indicator'),
+        frameAspectLabel: document.getElementById('frame-aspect-label'),
+        frameResLabel: document.getElementById('frame-res-label'),
+
+        sensorLed: document.getElementById('sensor-led'),
+        sensorStatusText: document.getElementById('sensor-status-text'),
+        recTimerPill: document.getElementById('rec-timer-pill'),
+        recTimerText: document.getElementById('rec-timer-text'),
+        telemetryAngles: document.getElementById('telemetry-angles'),
+        mobileAnglesReadout: document.getElementById('mobile-angles-readout'),
+        telemetryFov: document.getElementById('telemetry-fov'),
+        texInfoBadge: document.getElementById('tex-info-badge'),
+
+        btnOpticsDrawer: document.getElementById('btn-optics-drawer'),
+        opticsPopover: document.getElementById('optics-popover'),
+        btnCloseOptics: document.getElementById('btn-close-optics'),
+        fovSlider: document.getElementById('fov-slider'),
+        fovSliderVal: document.getElementById('fov-slider-val'),
+        btnResetFov: document.getElementById('btn-reset-fov'),
+        btnSimGyro: document.getElementById('btn-sim-gyro'),
+        btnToggleGuides: document.getElementById('btn-toggle-guides'),
+        diagMaxTex: document.getElementById('diag-max-tex'),
+        diagSrcRes: document.getElementById('diag-src-res'),
+        diagGpuRes: document.getElementById('diag-gpu-res'),
+        diagMime: document.getElementById('diag-mime'),
+
+        aspectBtns: document.querySelectorAll('.aspect-btn'),
+        presetBtns: document.querySelectorAll('.preset-scene-btn'),
+        btnCalibrate: document.getElementById('btn-calibrate'),
+        btnLoadImage: document.getElementById('btn-load-image'),
+        btnGyroToggle: document.getElementById('btn-gyro-toggle'),
+        gyroIcon: document.getElementById('gyro-icon'),
+        gyroBtnLabel: document.getElementById('gyro-btn-label'),
+        btnRecordShutter: document.getElementById('btn-record-shutter'),
+        shutterCaption: document.getElementById('shutter-caption'),
+        btnScreenshot: document.getElementById('btn-screenshot'),
+        btnOpenLastVideo: document.getElementById('btn-open-last-video'),
+
+        videoExportModal: document.getElementById('video-export-modal'),
+        videoMetaSubtitle: document.getElementById('video-meta-subtitle'),
+        recordedVideoPreview: document.getElementById('recorded-video-preview'),
+        btnCloseVideoModal: document.getElementById('btn-close-video-modal'),
+        btnDownloadVideo: document.getElementById('btn-download-video'),
+        btnShareVideo: document.getElementById('btn-share-video'),
+
+        screenshotModal: document.getElementById('screenshot-modal'),
+        screenshotMetaSubtitle: document.getElementById('screenshot-meta-subtitle'),
+        screenshotPreviewImg: document.getElementById('screenshot-preview-img'),
+        btnCloseScreenshotModal: document.getElementById('btn-close-screenshot-modal'),
+        btnCopyScreenshot: document.getElementById('btn-copy-screenshot'),
+        copyScreenshotLabel: document.getElementById('copy-screenshot-label'),
+        btnDownloadScreenshot: document.getElementById('btn-download-screenshot'),
+
+        shutterFlash: document.getElementById('shutter-flash'),
+        toastBanner: document.getElementById('toast-banner'),
+        toastDot: document.getElementById('toast-dot'),
+        toastMessage: document.getElementById('toast-message')
+      };
+
+      // =========================================================================
+      // 3. UI TOAST NOTIFICATION HELPER
+      // =========================================================================
+      let toastTimeout = null;
+      function showToast(message, type = 'info') {
+        if (toastTimeout) clearTimeout(toastTimeout);
+        const colors = {
+          info: 'bg-amber-400',
+          gyro: 'bg-cyan-400',
+          rec: 'bg-rose-500',
+          ok: 'bg-emerald-400'
+        };
+        dom.toastDot.className = 'w-2 h-2 rounded-full ' + (colors[type] || colors.info);
+        dom.toastMessage.textContent = message;
+        dom.toastBanner.classList.remove('opacity-0', '-translate-y-2');
+        dom.toastBanner.classList.add('opacity-100', 'translate-y-0');
+
+        toastTimeout = setTimeout(() => {
+          dom.toastBanner.classList.remove('opacity-100', 'translate-y-0');
+          dom.toastBanner.classList.add('opacity-0', '-translate-y-2');
+        }, 2800);
+      }
+
+      // =========================================================================
+      // 4. MATHEMATICAL UTILITIES (MATRICES & QUATERNIONS FOR 3D & GYRO)
+      // =========================================================================
+      const DEG2RAD = Math.PI / 180;
+      const RAD2DEG = 180 / Math.PI;
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      // Quaternion [x, y, z, w] multiplication: out = a * b
+      function quatMultiply(a, b) {
+        const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+        const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+        return [
+          ax * bw + aw * bx + ay * bz - az * by,
+          ay * bw + aw * by + az * bx - ax * bz,
+          az * bw + aw * bz + ax * by - ay * bx,
+          aw * bw - ax * bx - ay * by - az * bz
+        ];
+      }
+
+      function quatFromAxisAngle(axis, angleRad) {
+        const half = angleRad * 0.5;
+        const s = Math.sin(half);
+        return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(half)];
+      }
+
+      function quatSlerp(a, b, t) {
+        let bx = b[0], by = b[1], bz = b[2], bw = b[3];
+        let cosom = a[0] * bx + a[1] * by + a[2] * bz + a[3] * bw;
+        if (cosom < 0.0) {
+          cosom = -cosom;
+          bx = -bx; by = -by; bz = -bz; bw = -bw;
         }
-    </script>
+        let scale0, scale1;
+        if (1.0 - cosom > 0.0001) {
+          const omega = Math.acos(clamp(cosom, -1, 1));
+          const sinom = Math.sin(omega);
+          scale0 = Math.sin((1.0 - t) * omega) / sinom;
+          scale1 = Math.sin(t * omega) / sinom;
+        } else {
+          scale0 = 1.0 - t;
+          scale1 = t;
+        }
+        const rx = scale0 * a[0] + scale1 * bx;
+        const ry = scale0 * a[1] + scale1 * by;
+        const rz = scale0 * a[2] + scale1 * bz;
+        const rw = scale0 * a[3] + scale1 * bw;
+        const len = Math.hypot(rx, ry, rz, rw) || 1;
+        return [rx / len, ry / len, rz / len, rw / len];
+      }
 
-    <script type="module">
-        import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      // W3C DeviceOrientation (alpha, beta, gamma) -> World Camera Orientation Quaternion
+      function computeDeviceQuaternion(alphaDeg, betaDeg, gammaDeg, screenAngleDeg) {
+        const alpha = (alphaDeg || 0) * DEG2RAD; // Z
+        const beta  = (betaDeg  || 0) * DEG2RAD; // X'
+        const gamma = (gammaDeg || 0) * DEG2RAD; // Y''
+        const orient = (screenAngleDeg || 0) * DEG2RAD;
 
-        // --- STATE ---
-        let camera, scene, renderer, sphereMesh, controls;
-        const container = document.getElementById('viewer-container');
-        const loaderDiv = document.getElementById('loader');
-        const emptyStateMsg = document.getElementById('empty-state-msg');
-        const gallery = document.getElementById('gallery');
-        const fileInput = document.getElementById('fileInput');
-        const btnReset = document.getElementById('btn-reset');
-        const btnDemo = document.getElementById('btn-demo');
-        const btnDownload = document.getElementById('btn-download');
-        const btnCopy = document.getElementById('btn-copy');
-        const toastNotification = document.getElementById('toast-notification');
+        const c1 = Math.cos(beta / 2);
+        const c2 = Math.cos(gamma / 2);
+        const c3 = Math.cos(alpha / 2);
+        const s1 = Math.sin(beta / 2);
+        const s2 = Math.sin(gamma / 2);
+        const s3 = Math.sin(alpha / 2);
 
-        init();
-        animate();
+        let q = [
+          s1 * c2 * c3 + c1 * s2 * s3, // x
+          c1 * s2 * c3 - s1 * c2 * s3, // y
+          c1 * c2 * s3 - s1 * s2 * c3, // z
+          c1 * c2 * c3 + s1 * s2 * s3  // w
+        ];
 
-        // --- UPLOAD & DRAG & DROP HANDLERS ---
-        fileInput.addEventListener('change', function(e) {
-            handleFiles(e.target.files);
-            fileInput.value = '';
+        // Rotate -90 deg around X axis so upright phone faces horizon (-Z)
+        const q1 = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+        q = quatMultiply(q, q1);
+
+        // Compensate for screen orientation angle (portrait = 0, landscape = +/-90)
+        const qScreen = quatFromAxisAngle([0, 0, 1], -orient);
+        q = quatMultiply(q, qScreen);
+
+        return q;
+      }
+
+      // Extract camera forward vector and yaw/pitch/roll from camera orientation quaternion
+      function extractEulerFromCameraQuat(q) {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const fx = -2 * (x * z + w * y);
+        const fy = -2 * (y * z - w * x);
+        const fz = -(1 - 2 * (x * x + y * y));
+
+        const yawRad = Math.atan2(fx, -fz);
+        const pitchRad = Math.asin(clamp(fy, -1, 1));
+
+        const ry = 2 * (x * y + w * z);
+        const rollRad = Math.asin(clamp(ry, -1, 1));
+
+        return { yawRad, pitchRad, rollRad };
+      }
+
+      // Convert Camera Orientation Quaternion into 4x4 View Matrix (inverse of camera rotation)
+      function viewMatrixFromCameraQuat(q) {
+        const x = -q[0], y = -q[1], z = -q[2], w = q[3];
+        const x2 = x + x, y2 = y + y, z2 = z + z;
+        const xx = x * x2, xy = x * y2, xz = x * z2;
+        const yy = y * y2, yz = y * z2, zz = z * z2;
+        const wx = w * x2, wy = w * y2, wz = w * z2;
+
+        return new Float32Array([
+          1 - (yy + zz), xy + wz,       xz - wy,       0,
+          xy - wz,       1 - (xx + zz), yz + wx,       0,
+          xz + wy,       yz - wx,       1 - (xx + yy), 0,
+          0,             0,             0,             1
+        ]);
+      }
+
+      // Build Perspective Projection Matrix
+      function buildPerspectiveMatrix(fovDeg, aspect, near, far) {
+        const fovRad = fovDeg * DEG2RAD;
+        let f;
+        if (aspect <= 1.0) {
+          f = 1.0 / Math.tan(fovRad * 0.5);
+        } else {
+          const tanHalfHoriz = Math.tan(fovRad * 0.5);
+          const tanHalfVert = tanHalfHoriz / aspect;
+          f = 1.0 / tanHalfVert;
+        }
+        const nf = 1.0 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, (2 * far * near) * nf, 0
+        ]);
+      }
+
+      function mat4Multiply(a, b) {
+        const out = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          const b0 = b[c * 4 + 0];
+          const b1 = b[c * 4 + 1];
+          const b2 = b[c * 4 + 2];
+          const b3 = b[c * 4 + 3];
+          out[c * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      // =========================================================================
+      // 5. DIRECT WEBGL SPHERICAL PANORAMIC RENDERING ENGINE
+      // =========================================================================
+      function initWebGL() {
+        const gl = dom.canvas.getContext('webgl2', {
+          alpha: false,
+          depth: false,
+          stencil: false,
+          antialias: true,
+          preserveDrawingBuffer: true,
+          powerPreference: 'high-performance'
+        }) || dom.canvas.getContext('webgl', {
+          alpha: false,
+          depth: false,
+          stencil: false,
+          antialias: true,
+          preserveDrawingBuffer: true,
+          powerPreference: 'high-performance'
         });
 
-        ['dragenter', 'dragover'].forEach(eventName => {
-            gallery.addEventListener(eventName, preventDefaults, false);
-            container.addEventListener(eventName, preventDefaults, false);
-        });
+        if (!gl) {
+          showToast('WebGL not supported on this device/browser', 'rec');
+          return false;
+        }
+        state.gl = gl;
 
-        ['dragleave', 'drop'].forEach(eventName => {
-            gallery.addEventListener(eventName, preventDefaults, false);
-            container.addEventListener(eventName, preventDefaults, false);
-        });
+        // Detect Hardware Maximum Texture Size
+        state.maxGpuTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+        dom.diagMaxTex.textContent = state.maxGpuTextureSize + ' × ' + state.maxGpuTextureSize + ' px';
 
-        gallery.addEventListener('drop', (e) => {
-            handleFiles(e.dataTransfer.files);
-        }, false);
+        const vsSource = `
+          attribute vec3 aPosition;
+          uniform mat4 uViewProjMatrix;
+          varying vec3 vWorldDir;
+          void main() {
+            vWorldDir = aPosition;
+            gl_Position = uViewProjMatrix * vec4(aPosition, 1.0);
+          }
+        `;
 
-        container.addEventListener('drop', (e) => {
-            handleFiles(e.dataTransfer.files);
-        }, false);
+        const fsSource = `
+          precision highp float;
+          varying vec3 vWorldDir;
+          uniform sampler2D uSampler;
+          const float PI = 3.14159265358979323846;
+          const float TWO_PI = 6.28318530717958647692;
 
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
+          void main() {
+            vec3 d = normalize(vWorldDir);
+            float phi = atan(d.x, -d.z);
+            float theta = acos(clamp(d.y, -1.0, 1.0));
+
+            float u = fract(0.5 + phi / TWO_PI);
+            float v = clamp(theta / PI, 0.0, 1.0);
+
+            gl_FragColor = texture2D(uSampler, vec2(u, v));
+          }
+        `;
+
+        const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
+        const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          console.error('WebGL Program Link Error:', gl.getProgramInfoLog(prog));
+          return false;
         }
 
-        function handleFiles(files) {
-            if (!files || files.length === 0) return;
+        gl.useProgram(prog);
+        state.program = prog;
+        state.uViewProjMatrixLoc = gl.getUniformLocation(prog, 'uViewProjMatrix');
+        state.uSamplerLoc = gl.getUniformLocation(prog, 'uSampler');
 
-            const isGalleryEmpty = gallery.querySelectorAll('.thumb').length === 0;
+        buildSphereGeometry(gl, prog, 96, 64, 10.0);
 
-            Array.from(files).forEach((file, index) => {
-                const objectURL = URL.createObjectURL(file);
-                const thumbElement = addToGalleryUI(objectURL);
+        return true;
+      }
 
-                if (isGalleryEmpty && index === 0) {
-                    loadTexture(objectURL);
-                    thumbElement.classList.add('active');
-                }
+      function compileShader(gl, type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.error('Shader Compile Error:', gl.getShaderInfoLog(shader));
+        }
+        return shader;
+      }
+
+      function buildSphereGeometry(gl, prog, lonSegments, latSegments, radius) {
+        const positions = [];
+        const indices = [];
+
+        for (let lat = 0; lat <= latSegments; lat++) {
+          const v = lat / latSegments;
+          const theta = v * Math.PI;
+          const sinTheta = Math.sin(theta);
+          const cosTheta = Math.cos(theta);
+
+          for (let lon = 0; lon <= lonSegments; lon++) {
+            const u = lon / lonSegments;
+            const phi = (u - 0.5) * 2.0 * Math.PI;
+            const x = radius * sinTheta * Math.sin(phi);
+            const y = radius * cosTheta;
+            const z = -radius * sinTheta * Math.cos(phi);
+            positions.push(x, y, z);
+          }
+        }
+
+        const stride = lonSegments + 1;
+        for (let lat = 0; lat < latSegments; lat++) {
+          for (let lon = 0; lon < lonSegments; lon++) {
+            const first = lat * stride + lon;
+            const second = first + stride;
+
+            indices.push(first, second, first + 1);
+            indices.push(second, second + 1, first + 1);
+          }
+        }
+
+        const posBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+        const aPosLoc = gl.getAttribLocation(prog, 'aPosition');
+        gl.enableVertexAttribArray(aPosLoc);
+        gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+        const idxBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+        state.indexCount = indices.length;
+      }
+
+      // =========================================================================
+      // 6. HIGH-RESOLUTION TEXTURE UPLOAD & HARDWARE LIMIT MANAGEMENT
+      // =========================================================================
+      function uploadPanoramicTexture(imageSource, srcWidth, srcHeight, labelName) {
+        const gl = state.gl;
+        if (!gl) return;
+
+        if (state.panoTexture) {
+          gl.deleteTexture(state.panoTexture);
+          state.panoTexture = null;
+        }
+
+        const maxTex = state.maxGpuTextureSize;
+        let uploadSource = imageSource;
+        let finalW = srcWidth;
+        let finalH = srcHeight;
+        let scaledCanvas = null;
+
+        if (srcWidth > maxTex || srcHeight > maxTex) {
+          const scale = Math.min(maxTex / srcWidth, maxTex / srcHeight);
+          finalW = Math.max(1, Math.floor(srcWidth * scale));
+          finalH = Math.max(1, Math.floor(srcHeight * scale));
+
+          scaledCanvas = document.createElement('canvas');
+          scaledCanvas.width = finalW;
+          scaledCanvas.height = finalH;
+          const ctx = scaledCanvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(imageSource, 0, 0, finalW, finalH);
+          uploadSource = scaledCanvas;
+        }
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        const extAniso =
+          gl.getExtension('EXT_texture_filter_anisotropic') ||
+          gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') ||
+          gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
+        if (extAniso) {
+          const maxAniso = gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+          gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+        }
+
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSource);
+
+        if (scaledCanvas) {
+          scaledCanvas.width = 0;
+          scaledCanvas.height = 0;
+        }
+
+        state.panoTexture = tex;
+        state.sourceImageWidth = srcWidth;
+        state.sourceImageHeight = srcHeight;
+        state.gpuTextureWidth = finalW;
+        state.gpuTextureHeight = finalH;
+        if (labelName) state.currentImageName = labelName;
+
+        dom.texInfoBadge.textContent = `TEX: ${finalW}×${finalH}`;
+        dom.diagSrcRes.textContent = `${srcWidth} × ${srcHeight} px`;
+        dom.diagGpuRes.textContent =
+          finalW === srcWidth && finalH === srcHeight
+            ? `${finalW} × ${finalH} (1:1 Native)`
+            : `${finalW} × ${finalH} (GPU Max Fit)`;
+      }
+
+      // =========================================================================
+      // 7. BUILT-IN HIGH-RESOLUTION 360° REFERENCE PANORAMA GENERATOR
+      // =========================================================================
+      function generateProceduralPanorama(preset = 'studio') {
+        const w = Math.min(4096, state.maxGpuTextureSize);
+        const h = w / 2;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+
+        if (preset === 'studio') {
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+          skyGrad.addColorStop(0.0, '#070A12');
+          skyGrad.addColorStop(0.32, '#101A2E');
+          skyGrad.addColorStop(0.495, '#1E3A5F');
+          skyGrad.addColorStop(0.5, '#F5A623');
+          skyGrad.addColorStop(0.505, '#192231');
+          skyGrad.addColorStop(0.72, '#0D1119');
+          skyGrad.addColorStop(1.0, '#05070B');
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, w, h);
+
+          const sunX = w * (0.5 + 35 / 360);
+          const sunY = h * 0.36;
+          const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, h * 0.28);
+          sunGlow.addColorStop(0, 'rgba(255, 210, 120, 0.95)');
+          sunGlow.addColorStop(0.25, 'rgba(245, 166, 35, 0.40)');
+          sunGlow.addColorStop(1, 'rgba(245, 166, 35, 0)');
+          ctx.fillStyle = sunGlow;
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.fillStyle = '#0B101B';
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.5);
+          for (let x = 0; x <= w; x += 16) {
+            const ang = (x / w) * Math.PI * 2;
+            const mHeight =
+              Math.sin(ang * 3) * 0.035 +
+              Math.cos(ang * 7) * 0.02 +
+              Math.sin(ang * 13) * 0.008 +
+              0.035;
+            ctx.lineTo(x, h * (0.5 - Math.max(0.005, mHeight)));
+          }
+          ctx.lineTo(w, h * 0.5);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+          ctx.lineWidth = Math.max(1.5, w / 1400);
+
+          for (let lat = -75; lat <= 75; lat += 15) {
+            const y = h * (0.5 - lat / 180);
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+
+          for (let lon = -180; lon < 180; lon += 15) {
+            const x = w * (0.5 + lon / 360);
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = '#F5A623';
+          ctx.lineWidth = Math.max(3, w / 800);
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.5);
+          ctx.lineTo(w, h * 0.5);
+          ctx.stroke();
+
+          const landmarks = [
+            { deg: 0,    title: 'NORTH · 0°',   sub: 'CENTER FORWARD (-Z)', color: '#F5A623' },
+            { deg: 45,   title: 'NE · 45°',     sub: 'FORWARD RIGHT',       color: '#38BDF8' },
+            { deg: 90,   title: 'EAST · 90°',   sub: 'LOOKING RIGHT (+X)',  color: '#10B981' },
+            { deg: 135,  title: 'SE · 135°',    sub: 'REAR RIGHT',          color: '#38BDF8' },
+            { deg: 180,  title: 'SOUTH · 180°', sub: 'DIRECTLY BEHIND (+Z)', color: '#F43F5E' },
+            { deg: -135, title: 'SW · 225°',    sub: 'REAR LEFT',           color: '#A855F7' },
+            { deg: -90,  title: 'WEST · 270°',  sub: 'LOOKING LEFT (-X)',   color: '#EC4899' },
+            { deg: -45,  title: 'NW · 315°',    sub: 'FORWARD LEFT',        color: '#A855F7' }
+          ];
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          landmarks.forEach((lm) => {
+            const xPositions = lm.deg === 180 ? [0, w] : [w * (0.5 + lm.deg / 360)];
+            xPositions.forEach((cx) => {
+              const cy = h * 0.44;
+              const boxW = w * 0.085;
+              const boxH = h * 0.09;
+
+              ctx.fillStyle = 'rgba(10, 12, 18, 0.84)';
+              ctx.strokeStyle = lm.color;
+              ctx.lineWidth = Math.max(2.5, w / 900);
+              ctx.beginPath();
+              ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 14);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(cx, cy + boxH / 2);
+              ctx.lineTo(cx, h * 0.5);
+              ctx.stroke();
+
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = `700 ${Math.round(w * 0.014)}px "Space Grotesk", sans-serif`;
+              ctx.fillText(lm.title, cx, cy - boxH * 0.14);
+
+              ctx.fillStyle = lm.color;
+              ctx.font = `600 ${Math.round(w * 0.0082)}px "JetBrains Mono", monospace`;
+              ctx.fillText(lm.sub, cx, cy + boxH * 0.2);
             });
-        }
+          });
 
-        // --- THREE.JS SETUP ---
-        function init() {
-            scene = new THREE.Scene();
-            
-            camera = new THREE.PerspectiveCamera(90, container.clientWidth / container.clientHeight, 0.1, 1000);
-            camera.position.set(0, 0, 0.1);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.font = `600 ${Math.round(w * 0.0075)}px "JetBrains Mono", monospace`;
+          for (let deg = -165; deg <= 165; deg += 15) {
+            if (deg % 45 === 0) continue;
+            const x = w * (0.5 + deg / 360);
+            const displayDeg = (deg + 360) % 360;
+            ctx.fillText(`${displayDeg}°`, x, h * 0.525);
+          }
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-            renderer.setSize(container.clientWidth, container.clientHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            container.appendChild(renderer.domElement);
+        } else if (preset === 'alpine') {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0.0, '#090D26');
+          grad.addColorStop(0.28, '#2B1E4A');
+          grad.addColorStop(0.44, '#9A344E');
+          grad.addColorStop(0.5, '#F97316');
+          grad.addColorStop(0.54, '#1E293B');
+          grad.addColorStop(1.0, '#090D16');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
 
-            const geometry = new THREE.SphereGeometry(500, 60, 40);
-            geometry.scale(-1, 1, 1);
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          for (let i = 0; i < 400; i++) {
+            const sx = (Math.sin(i * 78.233) * 0.5 + 0.5) * w;
+            const sy = (Math.cos(i * 45.164) * 0.5 + 0.5) * h * 0.35;
+            ctx.fillRect(sx, sy, 2.2, 2.2);
+          }
 
-            const material = new THREE.MeshBasicMaterial({ map: null });
-            sphereMesh = new THREE.Mesh(geometry, material);
-            
-            sphereMesh.visible = false; 
-            scene.add(sphereMesh);
-
-            controls = new OrbitControls(camera, renderer.domElement);
-            controls.enableZoom = false;
-            controls.enablePan = false;
-            controls.rotateSpeed = -0.5;
-
-            window.addEventListener('resize', onWindowResize);
-
-            btnReset.addEventListener('click', () => {
-                if (controls) {
-                    controls.reset();
-                    camera.position.set(0, 0, 0.1);
-                }
-            });
-
-            btnDemo.addEventListener('click', () => {
-                loadDemoPanorama();
-            });
-
-            // --- CAPTURE FRAME ACTIONS EN 960x540 SIN AFECTAR EL VISOR ---
-            btnDownload.addEventListener('click', () => {
-                if (!sphereMesh.visible) {
-                    showToast("No hay ninguna imagen cargada en el visor");
-                    return;
-                }
-                
-                const dataURL = captureExportImage();
-                if (!dataURL) return;
-
-                const link = document.createElement('a');
-                link.download = `panorama-960x540-${Date.now()}.png`;
-                link.href = dataURL;
-                link.click();
-                showToast("¡Frame 960x540 guardado con éxito!");
-            });
-
-            btnCopy.addEventListener('click', async () => {
-                if (!sphereMesh.visible) {
-                    showToast("No hay ninguna imagen cargada en el visor");
-                    return;
-                }
-                
-                const dataURL = captureExportImage();
-                if (!dataURL) return;
-
-                // Convertir dataURL a Blob de forma limpia
-                try {
-                    const res = await fetch(dataURL);
-                    const blob = await res.blob();
-
-                    if (navigator.clipboard && window.ClipboardItem) {
-                        const item = new ClipboardItem({ 'image/png': blob });
-                        await navigator.clipboard.write([item]);
-                        showToast("¡Frame 960x540 copiado al portapapeles!");
-                    } else {
-                        showToast("El portapapeles de imágenes no es compatible en este navegador");
-                    }
-                } catch (err) {
-                    console.error(err);
-                    showToast("Error al copiar al portapapeles");
-                }
-            });
-        }
-
-        // Función independiente que renderiza exactamente en 960x540 usando un renderizador fuera de pantalla
-        // o ajustando temporalmente sin alterar de forma permanente el estado visual del usuario.
-        function captureExportImage() {
-            const expWidth = 960;
-            const expHeight = 540;
-
-            const currentAspect = camera.aspect;
-            const currentSize = new THREE.Vector2();
-            renderer.getSize(currentSize);
-
-            // --- AGREGA ESTAS DOS LÍNEAS AQUÍ ---
-            const currentPixelRatio = renderer.getPixelRatio();
-            renderer.setPixelRatio(1); 
-            // -----------------------------------
-
-            renderer.setSize(expWidth, expHeight, false);
-            camera.aspect = expWidth / expHeight;
-            camera.updateProjectionMatrix();
-
-            renderer.render(scene, camera);
-            const dataURL = renderer.domElement.toDataURL('image/png');
-
-            renderer.setSize(currentSize.x, currentSize.y, false);
-            
-            // --- Y RESTAURA EL PIXEL RATIO AQUÍ ---
-            renderer.setPixelRatio(currentPixelRatio);
-            // -------------------------------------
-
-            camera.aspect = currentAspect;
-            camera.updateProjectionMatrix();
-
-            return dataURL;
-        }
-
-        function showToast(message) {
-            toastNotification.textContent = message;
-            toastNotification.classList.add('show');
-            setTimeout(() => {
-                toastNotification.classList.remove('show');
-            }, 2500);
-        }
-
-        // --- HELPER FUNCTIONS ---
-        function loadTexture(url) {
-            loaderDiv.style.display = 'block';
-            emptyStateMsg.style.display = 'none';
-
-            const imgObj = new Image();
-            imgObj.crossOrigin = "anonymous";
-            imgObj.src = url;
-
-            imgObj.onload = () => {
-                const targetWidth = Math.max(Math.floor(imgObj.width * 0.6), 512);
-                const targetHeight = Math.max(Math.floor(imgObj.height * 0.6), 256);
-
-                const canvas = document.createElement('canvas');
-                canvas.width = targetWidth;
-                canvas.height = targetHeight;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(imgObj, 0, 0, targetWidth, targetHeight);
-
-                const texture = new THREE.CanvasTexture(canvas);
-                texture.colorSpace = THREE.SRGBColorSpace;
-
-                if (sphereMesh.material.map) {
-                    sphereMesh.material.map.dispose();
-                }
-
-                sphereMesh.material.map = texture;
-                sphereMesh.material.needsUpdate = true;
-                sphereMesh.visible = true;
-                loaderDiv.style.display = 'none';
-            };
-
-            imgObj.onerror = () => {
-                loaderDiv.style.display = 'none';
-                showToast("No se pudo cargar la imagen seleccionada.");
-            };
-        }
-
-        function loadDemoPanorama() {
-            const demoCanvas = document.createElement('canvas');
-            demoCanvas.width = 2048;
-            demoCanvas.height = 1024;
-            const ctx = demoCanvas.getContext('2d');
-
-            const grad = ctx.createLinearGradient(0, 0, 0, demoCanvas.height);
-            grad.addColorStop(0, '#0a0f1d');
-            grad.addColorStop(0.5, '#1b2a4a');
-            grad.addColorStop(0.8, '#261c33');
-            grad.addColorStop(1, '#050508');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, demoCanvas.width, demoCanvas.height);
-
-            ctx.fillStyle = '#ffffff';
-            for (let i = 0; i < 400; i++) {
-                const x = Math.random() * demoCanvas.width;
-                const y = Math.random() * (demoCanvas.height * 0.7);
-                const r = Math.random() * 2;
-                ctx.globalAlpha = Math.random();
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
+          const layers = [
+            { color: '#3B234A', scale: 0.08, offset: 0.48, freq: 4 },
+            { color: '#1F1932', scale: 0.06, offset: 0.50, freq: 7 },
+            { color: '#0F172A', scale: 0.04, offset: 0.52, freq: 11 }
+          ];
+          layers.forEach((layer, idx) => {
+            ctx.fillStyle = layer.color;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            for (let x = 0; x <= w; x += 12) {
+              const t = (x / w) * Math.PI * 2;
+              const y =
+                h *
+                (layer.offset -
+                  Math.abs(Math.sin(t * layer.freq + idx)) * layer.scale -
+                  Math.cos(t * 2) * 0.02);
+              ctx.lineTo(x, y);
             }
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+          });
 
-            ctx.strokeStyle = '#00d2ff';
-            ctx.lineWidth = 2;
-            ctx.globalAlpha = 0.4;
-            const horizonY = demoCanvas.height * 0.75;
-            
-            for (let x = 0; x < demoCanvas.width; x += 64) {
-                ctx.beginPath();
-                ctx.moveTo(x, horizonY);
-                ctx.lineTo((x - demoCanvas.width / 2) * 2 + demoCanvas.width / 2, demoCanvas.height);
-                ctx.stroke();
-            }
+          ctx.fillStyle = '#FFF';
+          ctx.textAlign = 'center';
+          ctx.font = `700 ${Math.round(w * 0.015)}px "Space Grotesk", sans-serif`;
+          ctx.fillText('ALPINE SUMMIT · NORTH 0°', w * 0.5, h * 0.38);
+          ctx.fillText('EAST RIDGE · 90° (RIGHT)', w * 0.75, h * 0.38);
+          ctx.fillText('WEST GLACIER · 270° (LEFT)', w * 0.25, h * 0.38);
 
-            ctx.fillStyle = '#00d2ff';
-            ctx.font = 'bold 70px sans-serif';
+        } else {
+          ctx.fillStyle = '#070510';
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+          ctx.lineWidth = 2;
+          for (let lon = -180; lon < 180; lon += 10) {
+            const x = w * (0.5 + lon / 360);
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(255, 42, 133, 0.35)';
+          for (let lat = -80; lat <= 80; lat += 10) {
+            const y = h * (0.5 - lat / 180);
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+
+          for (let deg = -135; deg <= 180; deg += 45) {
+            const x = w * (0.5 + deg / 360);
+            const col = deg >= 0 ? '#00E5FF' : '#FF2A85';
+            ctx.fillStyle = col;
+            ctx.fillRect(x - 6, h * 0.25, 12, h * 0.5);
+            ctx.fillStyle = '#FFFFFF';
             ctx.textAlign = 'center';
-            ctx.globalAlpha = 0.9;
-            ctx.fillText('URBAN DECODERS - 360 DEMO', demoCanvas.width / 2, horizonY - 100);
-
-            const dataUrl = demoCanvas.toDataURL('image/jpeg', 0.85);
-            const thumbElement = addToGalleryUI(dataUrl);
-            
-            document.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
-            thumbElement.classList.add('active');
-            loadTexture(dataUrl);
+            ctx.font = `700 ${Math.round(w * 0.014)}px "Space Grotesk", sans-serif`;
+            ctx.fillText(`SECTOR ${(deg + 360) % 360}°`, x, h * 0.21);
+          }
         }
 
-        function addToGalleryUI(url) {
-            const img = document.createElement('img');
-            img.src = url;
-            img.classList.add('thumb');
-            
-            img.addEventListener('click', () => {
-                document.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
-                img.classList.add('active');
-                loadTexture(url);
+        uploadPanoramicTexture(c, w, h, `preset_${preset}_360.jpg`);
+        c.width = 0;
+        c.height = 0;
+      }
+
+      // =========================================================================
+      // 8. USER IMAGE FILE LOADING (MOBILE GALLERY & DESKTOP BROWSER)
+      // =========================================================================
+      function handleFileSelected(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|avif|bmp)$/i.test(file.name)) {
+          showToast('Please select a valid panoramic image (JPG, PNG, WebP)', 'rec');
+          return;
+        }
+
+        if (state.currentObjectUrl) {
+          URL.revokeObjectURL(state.currentObjectUrl);
+          state.currentObjectUrl = null;
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        state.currentObjectUrl = objectUrl;
+
+        const img = new Image();
+        img.onload = () => {
+          uploadPanoramicTexture(img, img.naturalWidth, img.naturalHeight, file.name);
+          showToast(`Loaded ${file.name} (${img.naturalWidth}×${img.naturalHeight})`, 'ok');
+          dom.fileInput.value = '';
+        };
+        img.onerror = () => {
+          showToast('Could not decode selected image file', 'rec');
+          URL.revokeObjectURL(objectUrl);
+          state.currentObjectUrl = null;
+        };
+        img.src = objectUrl;
+      }
+
+      // =========================================================================
+      // 9. ASPECT RATIO & VIEWPORT GEOMETRY ENGINE (9:16, 4:5, 16:9)
+      // =========================================================================
+      function setAspectRatio(aspectKey) {
+        if (state.isRecording) {
+          showToast('Stop recording before changing video aspect ratio', 'rec');
+          return;
+        }
+        const cfg = ASPECT_CONFIGS[aspectKey];
+        if (!cfg) return;
+
+        state.aspectKey = aspectKey;
+
+        dom.canvas.width = cfg.width;
+        dom.canvas.height = cfg.height;
+
+        if (state.gl) {
+          state.gl.viewport(0, 0, cfg.width, cfg.height);
+        }
+
+        dom.frameAspectLabel.textContent = cfg.label;
+        dom.frameResLabel.textContent = `${cfg.width}×${cfg.height}`;
+
+        dom.aspectBtns.forEach((btn) => {
+          const isMatch = btn.getAttribute('data-aspect') === aspectKey;
+          if (isMatch) {
+            btn.className =
+              'aspect-btn px-3 py-1 rounded-full font-mono-tech text-xs font-semibold transition bg-amber-400 text-slate-950 shadow-sm';
+          } else {
+            btn.className =
+              'aspect-btn px-3 py-1 rounded-full font-mono-tech text-xs font-semibold transition text-slate-300 hover:text-white';
+          }
+        });
+
+        layoutViewportFrame();
+      }
+
+      function layoutViewportFrame() {
+        const cfg = ASPECT_CONFIGS[state.aspectKey];
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const targetRatio = cfg.ratio;
+        const screenRatio = vw / vh;
+
+        let frameW, frameH;
+        if (screenRatio > targetRatio) {
+          frameH = vh;
+          frameW = Math.round(vh * targetRatio);
+        } else {
+          frameW = vw;
+          frameH = Math.round(vw / targetRatio);
+        }
+
+        dom.canvasFrame.style.width = `${frameW}px`;
+        dom.canvasFrame.style.height = `${frameH}px`;
+      }
+
+      // =========================================================================
+      // 10. NATURAL GYROSCOPE CONTROL & iOS PERMISSION HANDLING
+      // =========================================================================
+      function getScreenOrientationAngle() {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+          return window.screen.orientation.angle;
+        }
+        if (typeof window.orientation === 'number') {
+          return window.orientation;
+        }
+        return 0;
+      }
+
+      function onDeviceOrientation(event) {
+        if (event.alpha === null && event.beta === null && event.gamma === null) {
+          return;
+        }
+        state.rawAlpha = event.alpha || 0;
+        state.rawBeta = event.beta !== null ? event.beta : 90;
+        state.rawGamma = event.gamma || 0;
+
+        const screenAngle = getScreenOrientationAngle();
+        const rawQuat = computeDeviceQuaternion(state.rawAlpha, state.rawBeta, state.rawGamma, screenAngle);
+
+        if (!state.hasReceivedSensorPacket) {
+          state.hasReceivedSensorPacket = true;
+          state.deviceQuat = rawQuat;
+          state.smoothedQuat = rawQuat.slice();
+          calibrateCurrentOrientation(true);
+        } else {
+          state.deviceQuat = rawQuat;
+        }
+      }
+
+      async function toggleGyroscope() {
+        if (state.gyroActive) {
+          disableGyroscope();
+          return;
+        }
+
+        if (typeof window.DeviceOrientationEvent === 'undefined') {
+          toggleSimulatedGyro(true);
+          return;
+        }
+
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const response = await DeviceOrientationEvent.requestPermission();
+            if (response !== 'granted') {
+              showToast('iOS Motion & Orientation permission was denied', 'rec');
+              return;
+            }
+            state.gyroPermissionGranted = true;
+          } catch (err) {
+            console.warn('DeviceOrientation permission error:', err);
+            showToast('Could not request iOS sensor permission (HTTPS required)', 'rec');
+            return;
+          }
+        }
+
+        state.simGyroActive = false;
+        updateSimGyroButtonUI();
+        state.hasReceivedSensorPacket = false;
+        state.gyroActive = true;
+        window.addEventListener('deviceorientation', onDeviceOrientation, true);
+
+        updateGyroStatusUI();
+        showToast('Gyroscope active — move your phone naturally to explore', 'gyro');
+
+        setTimeout(() => {
+          if (state.gyroActive && !state.hasReceivedSensorPacket) {
+            showToast('No hardware gyro detected — activating Virtual Handheld Gyro', 'gyro');
+            toggleSimulatedGyro(true);
+          }
+        }, 1200);
+      }
+
+      function disableGyroscope() {
+        state.gyroActive = false;
+        state.simGyroActive = false;
+        window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+        updateGyroStatusUI();
+        updateSimGyroButtonUI();
+        showToast('Gyroscope disabled — Touch drag enabled', 'info');
+      }
+
+      function toggleSimulatedGyro(forceState) {
+        const next = typeof forceState === 'boolean' ? forceState : !state.simGyroActive;
+        if (next) {
+          state.simGyroActive = true;
+          state.gyroActive = true;
+          state.simStartTime = performance.now();
+          updateGyroStatusUI();
+          updateSimGyroButtonUI();
+          showToast('Virtual Handheld Gyro active — ready to record motion', 'gyro');
+        } else {
+          state.simGyroActive = false;
+          state.gyroActive = false;
+          updateGyroStatusUI();
+          updateSimGyroButtonUI();
+        }
+      }
+
+      function updateGyroStatusUI() {
+        if (state.gyroActive) {
+          dom.sensorLed.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00E5FF]';
+          dom.sensorStatusText.textContent = state.simGyroActive ? 'VIRTUAL GYRO' : 'GYRO ACTIVE';
+          dom.sensorStatusText.className = 'font-mono-tech text-[11px] text-cyan-300 font-semibold';
+          dom.gyroIcon.classList.remove('text-slate-300');
+          dom.gyroIcon.classList.add('text-cyan-400');
+          dom.gyroBtnLabel.textContent = 'Gyro ON';
+          dom.btnGyroToggle.classList.add('border-cyan-400/50', 'bg-cyan-500/15');
+        } else {
+          dom.sensorLed.className = 'w-2 h-2 rounded-full bg-amber-400';
+          dom.sensorStatusText.textContent = 'TOUCH MODE';
+          dom.sensorStatusText.className = 'font-mono-tech text-[11px] text-slate-300';
+          dom.gyroIcon.classList.remove('text-cyan-400');
+          dom.gyroIcon.classList.add('text-slate-300');
+          dom.gyroBtnLabel.textContent = 'Gyro Off';
+          dom.btnGyroToggle.classList.remove('border-cyan-400/50', 'bg-cyan-500/15');
+        }
+      }
+
+      function updateSimGyroButtonUI() {
+        if (state.simGyroActive) {
+          dom.btnSimGyro.textContent = 'ACTIVE';
+          dom.btnSimGyro.className =
+            'px-3 py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-mono-tech text-[11px] font-bold';
+        } else {
+          dom.btnSimGyro.textContent = 'OFF';
+          dom.btnSimGyro.className =
+            'px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-mono-tech text-[11px] font-semibold';
+        }
+      }
+
+      function calibrateCurrentOrientation(silent = false) {
+        if (state.gyroActive && !state.simGyroActive && state.hasReceivedSensorPacket) {
+          const euler = extractEulerFromCameraQuat(state.deviceQuat);
+          state.calibYawOffsetRad = euler.yawRad;
+          state.yaw = 0;
+          state.pitch = 0;
+        } else {
+          state.yaw = 0;
+          state.pitch = 0;
+          state.calibYawOffsetRad = 0;
+        }
+        if (!silent) {
+          showToast('Orientation calibrated to 0° Center Horizon', 'ok');
+        }
+      }
+
+      // =========================================================================
+      // 11. TOUCH & POINTER INTERACTION
+      // =========================================================================
+      function initPointerControls() {
+        const canvas = dom.canvas;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          state.isPointerDown = true;
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!state.isPointerDown) return;
+          const dx = e.clientX - state.lastPointerX;
+          const dy = e.clientY - state.lastPointerY;
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+
+          const sensitivity = 0.0032 * (state.fovDeg / 115);
+          state.yaw -= dx * sensitivity;
+          state.pitch = clamp(state.pitch + dy * sensitivity, -Math.PI * 0.48, Math.PI * 0.48);
+        });
+
+        const endPointer = () => {
+          state.isPointerDown = false;
+        };
+        canvas.addEventListener('pointerup', endPointer);
+        canvas.addEventListener('pointercancel', endPointer);
+      }
+
+      // =========================================================================
+      // 12. GYROSCOPIC PANORAMIC VIDEO RECORDING ENGINE
+      // =========================================================================
+      function detectSupportedVideoMimeType() {
+        if (typeof window.MediaRecorder === 'undefined') {
+          dom.diagMime.textContent = 'MediaRecorder unsupported';
+          return '';
+        }
+        const candidates = [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm;codecs=h264',
+          'video/webm',
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4;codecs=h264',
+          'video/mp4'
+        ];
+        for (const mime of candidates) {
+          if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
+            dom.diagMime.textContent = mime;
+            return mime;
+          }
+        }
+        dom.diagMime.textContent = 'Browser Default Codec';
+        return '';
+      }
+
+      function toggleRecording() {
+        if (state.isRecording) {
+          stopRecording();
+        } else {
+          startRecording();
+        }
+      }
+
+      function startRecording() {
+        if (typeof dom.canvas.captureStream !== 'function' && typeof dom.canvas.mozCaptureStream !== 'function') {
+          showToast('Canvas video captureStream() is not supported on this browser', 'rec');
+          return;
+        }
+        if (typeof window.MediaRecorder === 'undefined') {
+          showToast('MediaRecorder API is not available on this browser', 'rec');
+          return;
+        }
+
+        try {
+          const stream = dom.canvas.captureStream
+            ? dom.canvas.captureStream(60)
+            : dom.canvas.mozCaptureStream(60);
+
+          const mimeType = detectSupportedVideoMimeType();
+          state.negotiatedMimeType = mimeType;
+
+          let recorderOptions = { videoBitsPerSecond: 16000000 };
+          if (mimeType) {
+            recorderOptions.mimeType = mimeType;
+          }
+
+          let recorder;
+          try {
+            recorder = new MediaRecorder(stream, recorderOptions);
+          } catch (e) {
+            recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+          }
+
+          state.recordedChunks = [];
+          recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+              state.recordedChunks.push(event.data);
+            }
+          };
+
+          recorder.onstop = () => {
+            finalizeRecordedVideo(stream);
+          };
+
+          recorder.onerror = (err) => {
+            console.error('MediaRecorder error:', err);
+            showToast('Recording error encountered', 'rec');
+            stopRecording();
+          };
+
+          recorder.start(250);
+          state.mediaRecorder = recorder;
+          state.isRecording = true;
+          state.recordingStartTime = performance.now();
+
+          updateRecordingUI(true);
+          showToast(`Recording ${state.aspectKey} panoramic video — move phone naturally`, 'rec');
+        } catch (err) {
+          console.error('Failed to start recording:', err);
+          showToast('Unable to initialize video recorder: ' + err.message, 'rec');
+        }
+      }
+
+      function stopRecording() {
+        if (!state.isRecording || !state.mediaRecorder) return;
+        state.isRecording = false;
+        updateRecordingUI(false);
+
+        try {
+          if (state.mediaRecorder.state !== 'inactive') {
+            state.mediaRecorder.stop();
+          }
+        } catch (err) {
+          console.error('Error stopping MediaRecorder:', err);
+        }
+      }
+
+      function finalizeRecordedVideo(stream) {
+        if (stream && stream.getTracks) {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+
+        if (!state.recordedChunks.length) {
+          showToast('No video frames were captured', 'rec');
+          return;
+        }
+
+        if (state.lastVideoUrl) {
+          URL.revokeObjectURL(state.lastVideoUrl);
+          state.lastVideoUrl = null;
+        }
+
+        const effectiveMime =
+          (state.mediaRecorder && state.mediaRecorder.mimeType) ||
+          state.negotiatedMimeType ||
+          'video/webm';
+        const isMp4 = effectiveMime.toLowerCase().includes('mp4');
+        const ext = isMp4 ? 'mp4' : 'webm';
+
+        const blob = new Blob(state.recordedChunks, { type: effectiveMime });
+        const url = URL.createObjectURL(blob);
+        const cfg = ASPECT_CONFIGS[state.aspectKey];
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const aspectSlug = state.aspectKey.replace(':', 'x');
+
+        state.lastVideoBlob = blob;
+        state.lastVideoUrl = url;
+        state.lastVideoFilename = `panoramic_360_${aspectSlug}_${timestamp}.${ext}`;
+
+        dom.btnOpenLastVideo.disabled = false;
+        dom.btnOpenLastVideo.classList.remove('text-slate-500');
+        dom.btnOpenLastVideo.classList.add('text-emerald-400', 'border-emerald-400/40');
+
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        dom.videoMetaSubtitle.textContent = `${cfg.label} · ${cfg.width}×${cfg.height} · ${ext.toUpperCase()} (${sizeMB} MB)`;
+        dom.recordedVideoPreview.src = url;
+        dom.recordedVideoPreview.load();
+        dom.recordedVideoPreview.play().catch(() => {});
+
+        if (navigator.canShare && typeof File !== 'undefined') {
+          try {
+            const testFile = new File([blob], state.lastVideoFilename, { type: effectiveMime });
+            if (navigator.canShare({ files: [testFile] })) {
+              dom.btnShareVideo.classList.remove('hidden');
+              dom.btnShareVideo.classList.add('flex');
+            }
+          } catch (e) {}
+        }
+
+        openVideoModal();
+        showToast('Video recording complete — ready to preview & download', 'ok');
+      }
+
+      function updateRecordingUI(recording) {
+        if (recording) {
+          dom.btnRecordShutter.classList.add('is-recording');
+          dom.shutterCaption.textContent = 'STOP REC';
+          dom.shutterCaption.classList.add('text-rose-400');
+          dom.canvasFrame.classList.add('recording-active');
+          dom.recTimerPill.classList.remove('hidden');
+          dom.recTimerPill.classList.add('flex');
+
+          dom.aspectBtns.forEach((b) => (b.disabled = true));
+
+          state.recordingTimerInterval = setInterval(() => {
+            const elapsedSec = (performance.now() - state.recordingStartTime) / 1000;
+            const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+            const secs = (elapsedSec % 60).toFixed(1).padStart(4, '0');
+            dom.recTimerText.textContent = `REC ${mins}:${secs}`;
+          }, 100);
+        } else {
+          dom.btnRecordShutter.classList.remove('is-recording');
+          dom.shutterCaption.textContent = 'START REC';
+          dom.shutterCaption.classList.remove('text-rose-400');
+          dom.canvasFrame.classList.remove('recording-active');
+          dom.recTimerPill.classList.add('hidden');
+          dom.recTimerPill.classList.remove('flex');
+          dom.aspectBtns.forEach((b) => (b.disabled = false));
+
+          if (state.recordingTimerInterval) {
+            clearInterval(state.recordingTimerInterval);
+            state.recordingTimerInterval = null;
+          }
+        }
+      }
+
+      function downloadRecordedVideo() {
+        if (!state.lastVideoUrl) return;
+        const a = document.createElement('a');
+        a.href = state.lastVideoUrl;
+        a.download = state.lastVideoFilename || 'panoramic_360_recording.webm';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast(`Downloading ${state.lastVideoFilename}`, 'ok');
+      }
+
+      async function shareRecordedVideo() {
+        if (!state.lastVideoBlob) return;
+        try {
+          const file = new File([state.lastVideoBlob], state.lastVideoFilename, {
+            type: state.lastVideoBlob.type
+          });
+          await navigator.share({
+            title: '360° Panoramic Recording',
+            files: [file]
+          });
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            downloadRecordedVideo();
+          }
+        }
+      }
+
+      function openVideoModal() {
+        dom.videoExportModal.classList.remove('hidden');
+        dom.videoExportModal.classList.add('flex');
+      }
+
+      function closeVideoModal() {
+        dom.recordedVideoPreview.pause();
+        dom.videoExportModal.classList.add('hidden');
+        dom.videoExportModal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // 13. HIGH-RESOLUTION SCREENSHOT CAPTURE, CLIPBOARD COPY & DOWNLOAD
+      // =========================================================================
+      function captureScreenshot() {
+        dom.shutterFlash.classList.remove('opacity-0');
+        dom.shutterFlash.classList.add('opacity-70');
+        setTimeout(() => {
+          dom.shutterFlash.classList.remove('opacity-70');
+          dom.shutterFlash.classList.add('opacity-0');
+        }, 120);
+
+        renderSingleFrame(performance.now());
+
+        dom.canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('Failed to capture screenshot', 'rec');
+            return;
+          }
+          if (state.lastScreenshotUrl) {
+            URL.revokeObjectURL(state.lastScreenshotUrl);
+          }
+          const url = URL.createObjectURL(blob);
+          state.lastScreenshotBlob = blob;
+          state.lastScreenshotUrl = url;
+
+          const cfg = ASPECT_CONFIGS[state.aspectKey];
+          dom.screenshotMetaSubtitle.textContent = `PNG · ${cfg.width}×${cfg.height} (${cfg.label})`;
+          dom.screenshotPreviewImg.src = url;
+          dom.copyScreenshotLabel.textContent = 'Copy Image';
+
+          dom.screenshotModal.classList.remove('hidden');
+          dom.screenshotModal.classList.add('flex');
+          showToast('Screenshot captured at full resolution', 'ok');
+        }, 'image/png', 1.0);
+      }
+
+      async function copyScreenshotToClipboard() {
+        if (!state.lastScreenshotBlob) return;
+        if (navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {
+          try {
+            const item = new ClipboardItem({ 'image/png': state.lastScreenshotBlob });
+            await navigator.clipboard.write([item]);
+            dom.copyScreenshotLabel.textContent = 'Copied!';
+            showToast('Screenshot copied to clipboard', 'ok');
+            return;
+          } catch (err) {
+            console.warn('Clipboard write failed, offering download fallback:', err);
+          }
+        }
+        showToast('Clipboard restricted by browser — downloading PNG instead', 'info');
+        downloadScreenshot();
+      }
+
+      function downloadScreenshot() {
+        if (!state.lastScreenshotUrl) return;
+        const aspectSlug = state.aspectKey.replace(':', 'x');
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const a = document.createElement('a');
+        a.href = state.lastScreenshotUrl;
+        a.download = `panoramic_still_${aspectSlug}_${timestamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('Screenshot saved to device', 'ok');
+      }
+
+      function closeScreenshotModal() {
+        dom.screenshotModal.classList.add('hidden');
+        dom.screenshotModal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // 14. REAL-TIME RENDER LOOP (60 FPS) & CAMERA ORIENTATION PIPELINE
+      // =========================================================================
+      function computeActiveCameraQuaternion(nowMs) {
+        if (state.gyroActive && state.simGyroActive) {
+          const t = (nowMs - state.simStartTime) * 0.001;
+          const simYaw = Math.sin(t * 0.45) * 1.15 + Math.cos(t * 0.18) * 0.45 + state.yaw;
+          const simPitch = Math.sin(t * 0.65) * 0.28 + state.pitch;
+          const simRoll = Math.sin(t * 0.9) * 0.04;
+
+          const qYaw = quatFromAxisAngle([0, 1, 0], -simYaw);
+          const qPitch = quatFromAxisAngle([1, 0, 0], simPitch);
+          const qRoll = quatFromAxisAngle([0, 0, 1], simRoll);
+          return quatMultiply(qYaw, quatMultiply(qPitch, qRoll));
+        }
+
+        if (state.gyroActive && state.hasReceivedSensorPacket) {
+          state.smoothedQuat = quatSlerp(state.smoothedQuat, state.deviceQuat, 0.32);
+
+          const totalYawOffset = state.calibYawOffsetRad - state.yaw;
+          const qCalibYaw = quatFromAxisAngle([0, 1, 0], totalYawOffset);
+          const qTouchPitch = quatFromAxisAngle([1, 0, 0], state.pitch);
+          return quatMultiply(qCalibYaw, quatMultiply(state.smoothedQuat, qTouchPitch));
+        }
+
+        const qYaw = quatFromAxisAngle([0, 1, 0], -state.yaw);
+        const qPitch = quatFromAxisAngle([1, 0, 0], state.pitch);
+        return quatMultiply(qYaw, qPitch);
+      }
+
+      function renderSingleFrame(nowMs) {
+        const gl = state.gl;
+        if (!gl || !state.program || !state.panoTexture) return;
+
+        const cfg = ASPECT_CONFIGS[state.aspectKey];
+        const aspect = cfg.width / cfg.height;
+
+        const camQuat = computeActiveCameraQuaternion(nowMs);
+        const viewMat = viewMatrixFromCameraQuat(camQuat);
+        const projMat = buildPerspectiveMatrix(state.fovDeg, aspect, 0.1, 100.0);
+        const viewProjMat = mat4Multiply(projMat, viewMat);
+
+        gl.viewport(0, 0, dom.canvas.width, dom.canvas.height);
+        gl.useProgram(state.program);
+        gl.uniformMatrix4fv(state.uViewProjMatrixLoc, false, viewProjMat);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, state.panoTexture);
+        gl.uniform1i(state.uSamplerLoc, 0);
+
+        gl.drawElements(gl.TRIANGLES, state.indexCount, gl.UNSIGNED_SHORT, 0);
+
+        const euler = extractEulerFromCameraQuat(camQuat);
+        const displayYaw = ((euler.yawRad * RAD2DEG) % 360 + 360) % 360;
+        const displayPitch = euler.pitchRad * RAD2DEG;
+        const displayRoll = euler.rollRad * RAD2DEG;
+
+        const yawStr = displayYaw.toFixed(1).padStart(5, '0');
+        const pitchSign = displayPitch >= 0 ? '+' : '';
+        const pitchStr = pitchSign + displayPitch.toFixed(1);
+
+        dom.telemetryAngles.textContent = `YAW ${Math.round(displayYaw).toString().padStart(3, '0')}° · PIT ${pitchSign}${Math.round(displayPitch)}°`;
+        dom.mobileAnglesReadout.textContent = `YAW ${yawStr}° · PITCH ${pitchStr}°`;
+
+        dom.horizonIndicator.style.transform = `rotate(${(-displayRoll).toFixed(1)}deg)`;
+      }
+
+      function animationLoop(nowMs) {
+        renderSingleFrame(nowMs);
+        requestAnimationFrame(animationLoop);
+      }
+
+      // =========================================================================
+      // 15. EVENT LISTENERS & INITIALIZATION
+      // =========================================================================
+      function bindUIEvents() {
+        dom.btnLoadImage.addEventListener('click', () => {
+          dom.fileInput.click();
+        });
+
+        dom.fileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleFileSelected(file);
+        });
+
+        window.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        window.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) handleFileSelected(file);
+        });
+
+        dom.aspectBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-aspect');
+            setAspectRatio(key);
+          });
+        });
+
+        dom.btnGyroToggle.addEventListener('click', toggleGyroscope);
+        dom.btnCalibrate.addEventListener('click', () => calibrateCurrentOrientation(false));
+
+        dom.btnRecordShutter.addEventListener('click', toggleRecording);
+
+        dom.btnScreenshot.addEventListener('click', captureScreenshot);
+        dom.btnOpenLastVideo.addEventListener('click', openVideoModal);
+
+        dom.btnCloseVideoModal.addEventListener('click', closeVideoModal);
+        dom.btnDownloadVideo.addEventListener('click', downloadRecordedVideo);
+        dom.btnShareVideo.addEventListener('click', shareRecordedVideo);
+
+        dom.btnCloseScreenshotModal.addEventListener('click', closeScreenshotModal);
+        dom.btnCopyScreenshot.addEventListener('click', copyScreenshotToClipboard);
+        dom.btnDownloadScreenshot.addEventListener('click', downloadScreenshot);
+
+        dom.btnOpticsDrawer.addEventListener('click', () => {
+          dom.opticsPopover.classList.toggle('hidden');
+        });
+        dom.btnCloseOptics.addEventListener('click', () => {
+          dom.opticsPopover.classList.add('hidden');
+        });
+
+        dom.fovSlider.addEventListener('input', (e) => {
+          state.fovDeg = Number(e.target.value);
+          dom.fovSliderVal.textContent = `${state.fovDeg}°`;
+          dom.telemetryFov.textContent = `FOV ${state.fovDeg}°`;
+        });
+        dom.btnResetFov.addEventListener('click', () => {
+          state.fovDeg = 115;
+          dom.fovSlider.value = '115';
+          dom.fovSliderVal.textContent = '115°';
+          dom.telemetryFov.textContent = 'FOV 115°';
+          showToast('Field of View reset to 115°', 'info');
+        });
+
+        dom.presetBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const preset = btn.getAttribute('data-preset');
+            generateProceduralPanorama(preset);
+            dom.presetBtns.forEach((b) => {
+              b.className =
+                b === btn
+                  ? 'preset-scene-btn px-2.5 py-2 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-medium text-[11px] text-center transition'
+                  : 'preset-scene-btn px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-medium text-[11px] text-center transition';
             });
+            showToast(`Loaded ${btn.textContent.trim()} 360° reference panorama`, 'ok');
+          });
+        });
 
-            gallery.appendChild(img);
-            return img;
-        }
+        dom.btnSimGyro.addEventListener('click', () => {
+          toggleSimulatedGyro();
+        });
 
-        function onWindowResize() {
-            camera.aspect = container.clientWidth / container.clientHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(container.clientWidth, container.clientHeight);
-        }
+        dom.btnToggleGuides.addEventListener('click', () => {
+          const isHidden = dom.opticalGuides.classList.toggle('hidden');
+          dom.btnToggleGuides.textContent = isHidden ? 'HIDDEN' : 'VISIBLE';
+        });
 
-        function animate() {
-            requestAnimationFrame(animate);
-            controls.update();
-            renderer.render(scene, camera);
-        }
-    </script>
+        window.addEventListener('resize', layoutViewportFrame);
+        window.addEventListener('orientationchange', () => {
+          setTimeout(layoutViewportFrame, 120);
+        });
+
+        window.addEventListener('beforeunload', () => {
+          if (state.currentObjectUrl) URL.revokeObjectURL(state.currentObjectUrl);
+          if (state.lastVideoUrl) URL.revokeObjectURL(state.lastVideoUrl);
+          if (state.lastScreenshotUrl) URL.revokeObjectURL(state.lastScreenshotUrl);
+        });
+      }
+
+      function initApp() {
+        const glOk = initWebGL();
+        if (!glOk) return;
+
+        detectSupportedVideoMimeType();
+        setAspectRatio('9:16');
+        generateProceduralPanorama('studio');
+        initPointerControls();
+        bindUIEvents();
+        requestAnimationFrame(animationLoop);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
 </body>
 </html>
